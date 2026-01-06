@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skjebneår: Valgets Kval</title>
+    
+    <!-- Henter React og Tailwind (Design) fra nettet -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        body { background-color: #0f172a; color: #e2e8f0; }
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div id="root"></div>
+
+<script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // --- HOVEDKOMPONENT ---
+    const App = () => {
+        const [gameState, setGameState] = useState('setup'); 
+        const [setupStep, setSetupStep] = useState(0);
+        const [sceneId, setSceneId] = useState('berlin_arrival'); 
+        const [history, setHistory] = useState([]); 
+        
+        // Quiz State
+        const [quizState, setQuizState] = useState({
+            currentQuestion: 0,
+            score: 0,
+            showFeedback: false,
+            selectedOption: null,
+            isCorrect: false
+        });
+
+        const [char, setChar] = useState({
+            name: '', gender: '', interest: '', money: 50, morale: 80,
+            relScore: 50, ludwigScore: 50, partnerStatus: 'ukjent',
+            politicalLean: 'neutral', quizScore: 0, flags: {} 
+        });
+
+        const topRef = useRef(null);
+
+        useEffect(() => {
+            if (topRef.current) topRef.current.scrollIntoView({ behavior: 'smooth' });
+        }, [sceneId, gameState, quizState.currentQuestion]);
+
+        const pName = () => char.gender === 'gutt' ? 'Elena' : 'Elias';
+        const pHunHan = () => char.gender === 'gutt' ? 'hun' : 'han';
+        const fatherName = () => 'Herr Schmidt';
+
+        // --- QUIZ DATA ---
+        const quizQuestions = [
+            {
+                question: "Hva gikk 'Dolkestøtmyten' i Tyskland ut på etter første verdenskrig?",
+                options: [
+                    { text: "At Tyskland ble militært knust av Frankrike.", correct: false },
+                    { text: "At hæren var ubeseiret, men ble forrådt av politikere hjemme.", correct: true },
+                    { text: "At USA svek Tyskland ved å gå inn i krigen.", correct: false }
+                ],
+                rationale: "Siden ingen fiendtlige soldater sto på tysk jord ved freden, trodde mange på løgnen om at de ble 'dolket i ryggen' av egne politikere."
+            },
+            {
+                question: "Hva kjennetegnet økonomien i USA i 'De glade 20-årene'?",
+                options: [
+                    { text: "Folk sparte penger og var forsiktige.", correct: false },
+                    { text: "Høyt forbruk finansiert av lån og aksjespekulasjon.", correct: true },
+                    { text: "Staten kontrollerte all handel strengt.", correct: false }
+                ],
+                rationale: "Folk kjøpte biler, radioer og aksjer på kreditt ('kjøp nå, betal senere'), noe som skapte en boble som sprakk."
+            },
+            {
+                question: "Hva skjedde på 'Svart Tirsdag' i oktober 1929?",
+                options: [
+                    { text: "Børsen på Wall Street krasjet.", correct: true },
+                    { text: "Andre verdenskrig startet.", correct: false },
+                    { text: "Hitler ble valgt til kansler.", correct: false }
+                ],
+                rationale: "Aksjeverdiene stupte, og panikken førte til at mange mistet alt de eide. Dette startet den store depresjonen."
+            },
+            {
+                question: "Hvorfor spredte krisen i USA seg til Norge og resten av verden?",
+                options: [
+                    { text: "Fordi alle land brukte samme valuta.", correct: false },
+                    { text: "USA krevde lån tilbake og sluttet å handle med andre land.", correct: true },
+                    { text: "Norge var i krig med USA.", correct: false }
+                ],
+                rationale: "Verdensøkonomien var sammenvevd. Når USA stengte kranene, gikk bedrifter i Europa konkurs."
+            },
+            {
+                question: "Hva var Hovedavtalen (1935) i Norge?",
+                options: [
+                    { text: "En lov som forbød all streik.", correct: false },
+                    { text: "Et sett med spilleregler mellom arbeidsgivere og fagforeninger.", correct: true },
+                    { text: "Starten på Nasjonal Samling.", correct: false }
+                ],
+                rationale: "Avtalen skapte faste rammer for forhandlinger ('Arbeidslivets grunnlov'), som dempet konfliktene og skapte ro."
+            },
+            {
+                question: "Hvorfor fikk Hitler makten i Tyskland, men ikke tilsvarende partier i Norge?",
+                options: [
+                    { text: "Tyskland valgte diktatur pga. kaos, mens Norge valgte samarbeid.", correct: true },
+                    { text: "Nordmenn likte ikke uniformer.", correct: false },
+                    { text: "Hitler prøvde aldri å påvirke Norge.", correct: false }
+                ],
+                rationale: "Gjennom Kriseforliket og Hovedavtalen klarte Norge å løse problemene demokratisk, mens Tyskland kollapset i polarisering."
+            }
+        ];
+
+        // --- SCENER ---
+        const scenes = {
+            berlin_arrival: {
+                title: "Ankomst Berlin",
+                location: "Berlin, Tyskland",
+                year: "1921",
+                emoji: "📍",
+                text: (c) => [
+                    `Du går av toget på Bahnhof Friedrichstraße. Luften er kald og rå av kullrøyk.`,
+                    "Rundt deg ser du krigsskadde soldater som tigger. På veggene henger plakater: Noen roper om kommunistisk revolusjon, andre om hevn over Frankrike.",
+                    c.interest === 'teknologi' 
+                    ? "Men du ser også fremskritt. Elektriske trikker, biler og neonlys. Berlin er moderne!"
+                    : "Du kjenner ingen. Byen virker overveldende."
+                ],
+                choices: [
+                    { text: `Oppsøk en travel kafé for å finne varme.`, next: "berlin_meet_cafe", impact: { morale: 5 } },
+                    { text: `Gå til et arbeiderstrøk der det er billig mat.`, next: "berlin_meet_ludwig", impact: { money: 5, ludwigScore: 10 }, flag: "met_ludwig_first" }
+                ]
+            },
+            berlin_meet_cafe: {
+                title: "Et blikk i natten",
+                location: "Kafé Vaterland",
+                year: "1921",
+                emoji: "☕",
+                text: (c) => [
+                    `Kafeen er full av røyk og jazzmusikk. Ved et hjørnebord sitter en ${c.gender === 'gutt' ? 'ung kvinne' : 'ung mann'} alene.`,
+                    `Dette er ${pName()}. ${pHunHan()} har mørke ringer under øynene, men smilet er varmt når du spør om stolen er ledig.`,
+                    "Dere blir sittende og prate hele kvelden. Dere glemmer kulden utenfor."
+                ],
+                choices: [
+                    { text: "«Fortell meg om deg selv.» (Start relasjon)", next: "berlin_bonding", impact: { relScore: 15, partnerStatus: 'møtt' } }
+                ]
+            },
+            berlin_meet_ludwig: {
+                title: "Røde faner",
+                location: "Wedding",
+                year: "1921",
+                emoji: "🚩",
+                text: (c) => [
+                    "Du havner midt i et folkemøte. En ung mann står på en trekasse og taler.",
+                    "«Hvorfor skal vi sulte mens fabrikkeierne drikker champagne? Arbeidere, foren dere!»",
+                    "Mannen hopper ned og hilser på deg. «Jeg heter Ludwig,» sier han."
+                ],
+                choices: [
+                    { text: "Lytt til ham. «Du har gode poenger.»", next: "berlin_ludwig_talk", impact: { ludwigScore: 15, politicalLean: 'red' } },
+                    { text: "Vær skeptisk. «Er ikke revolusjon farlig?»", next: "berlin_ludwig_talk", impact: { ludwigScore: 5 } }
+                ]
+            },
+            berlin_bonding: {
+                title: "To verdener møtes",
+                location: "Berlin",
+                year: "1922",
+                emoji: "🤝",
+                text: (c) => c.flags.met_ludwig_first 
+                    ? [`Du har blitt kjent med Ludwig, men en kveld møter du også ${pName()} på en jazzklubb.`, `Du blir stormforelsket, men faren til ${pName()} hater slike som Ludwig.`]
+                    : [`Du og ${pName()} har blitt uadskillelige.`, `Men på jobben har du blitt kjent med Ludwig, en kommunist som advarer deg mot nasjonalister som faren til ${pName()}.`],
+                choices: [
+                    { text: "Prøv å balansere begge vennskapene.", next: "berlin_street_battle", impact: { relScore: 5, ludwigScore: 5 } }
+                ]
+            },
+            berlin_ludwig_talk: {
+                title: "Drømmen om likhet",
+                location: "Ludwigs hybel",
+                year: "1922",
+                emoji: "⭐",
+                text: (c) => ["Ludwig viser deg et trykkeri. «Se på Russland,» sier han. «Tsarveldet er borte. Nå eier folket fabrikkene. Vi kan gjøre det samme her!»"],
+                choices: [
+                    { text: "Bli med på et møte.", next: "berlin_bonding", impact: { ludwigScore: 10, politicalLean: 'red' }, flag: "attended_red_meeting" },
+                    { text: "Gå din vei. Dette virker ekstremt.", next: "berlin_bonding", impact: { ludwigScore: -5 }, flag: "rejected_red" }
+                ]
+            },
+            berlin_street_battle: {
+                title: "Kaos i gatene",
+                location: "Alexanderplatz",
+                year: "1923",
+                emoji: "🔥",
+                text: (c) => [
+                    `Du og ${pName()} går gjennom byen da helvete bryter løs. Nazister og kommunister slåss.`,
+                    `Du ser Ludwig midt i kampen. Samtidig klamrer ${pName()} seg til deg.`
+                ],
+                choices: [
+                    { text: `Beskytt ${pName()} og løp i dekning.`, next: "berlin_inflation_start", impact: { relScore: 20 }, feedback: "Du valgte kjærligheten." },
+                    { text: "Hjelp Ludwig! Kast stein!", next: "berlin_red_perspective", impact: { ludwigScore: 20, relScore: -20, politicalLean: 'red' }, feedback: `${pName()} ble skremt av volden din.` }
+                ]
+            },
+            berlin_red_perspective: {
+                title: "Kamerater",
+                location: "Bakgate",
+                year: "1923",
+                emoji: "🔨",
+                text: (c) => ["Kampen er over. Ludwig takker deg. Men du ser at volden splitter byen."],
+                choices: [{ text: "Gå videre.", next: "berlin_inflation_start", impact: {} }]
+            },
+            berlin_inflation_start: {
+                title: "Når pengene dør",
+                location: "Berlin",
+                year: "Høsten 1923",
+                emoji: "📉",
+                text: (c) => [
+                    "Høsten 1923 treffer katastrofen. Hyperinflasjon.",
+                    "En kaffe koster 5000 mark når du bestiller. Når du skal betale, koster den 8000.",
+                    "Folk bruker sedler som tapet eller brensel. Det er billigere enn ved.",
+                    `Du og ${pName()} flytter sammen på et iskaldt loftsrom. Dere sulter.`
+                ],
+                choices: [{ text: "Prøv å overleve dagen.", next: "berlin_dinner_crisis", impact: { money: -10 } }]
+            },
+            berlin_dinner_crisis: {
+                title: "Middagen som endrer alt",
+                location: "Schmidts Leilighet",
+                year: "1923",
+                emoji: "⚠️",
+                text: (c) => [
+                    `Dere spiser middag hos faren til ${pName()}, Herr Schmidt. Han har mat, men prisen er høy.`,
+                    "Han slår i bordet: «Tyskland trenger en Fører! En som Hitler. Han skal rense landet for de som ødela økonomien!»",
+                    "Han ser på deg. «Er du enig?»"
+                ],
+                choices: [
+                    { text: "Ta et oppgjør: «Dette er galskap!»", next: "berlin_split_left", impact: { relScore: 5 }, feedback: "Du ble kastet ut." },
+                    { text: `Hold munn for ${pName()} sin skyld.`, next: "berlin_split_neutral", impact: { relScore: -10 }, feedback: "Du følte deg feig." }
+                ]
+            },
+            berlin_split_left: {
+                title: "Utkastet",
+                location: "Berlin gate",
+                year: "1923",
+                emoji: "💔",
+                text: (c) => ["Dere står på gaten. «Vi må dra,» sier du. «Til Amerika.»"],
+                choices: [{ text: "Vi drar.", next: "travel_choice", impact: { partnerStatus: 'sammen' } }]
+            },
+            berlin_split_neutral: {
+                title: "En vanskelig stillhet",
+                location: "Schmidts stue",
+                year: "1923",
+                emoji: "👤",
+                text: (c) => ["Stemningen er ødelagt. Dere bestemmer dere for å reise vekk."],
+                choices: [{ text: "Vi drar til Amerika.", next: "travel_choice", impact: { partnerStatus: 'sammen' } }]
+            },
+            travel_choice: {
+                title: "Flukten",
+                location: "Jernbanestasjonen",
+                year: "1924",
+                emoji: "🌍",
+                text: (c) => ["Dere har nok penger til billetten. Skal dere via Paris eller rett til USA?"],
+                choices: [
+                    { text: "Rett til New York (USA).", next: "usa_arrival", impact: { money: -20 } },
+                    { text: "Via Paris (Frankrike).", next: "paris_visit", impact: { money: -10, morale: 5 } }
+                ]
+            },
+            paris_visit: {
+                title: "Paris",
+                location: "Paris",
+                year: "1924",
+                emoji: "🍷",
+                text: (c) => ["I Paris fester folk mens Tyskland lider. Du forstår tyskernes bitterhet bedre nå."],
+                choices: [{ text: "Reis videre.", next: "usa_arrival", impact: { morale: 10, money: -10 } }]
+            },
+            usa_arrival: {
+                title: "Frihetsgudinnen",
+                location: "New York, USA",
+                year: "1925",
+                emoji: "🗽",
+                text: (c) => ["New York! Byen som aldri sover. Men dere har ingen penger. Dere må finne jobb."],
+                choices: [{ text: "Gå på jobb-jakt.", next: "usa_job_hunt", impact: {} }]
+            },
+            usa_job_hunt: {
+                title: "Jakten på arbeid",
+                location: "New York, USA",
+                year: "1926",
+                emoji: "🔧",
+                text: (c) => [
+                    "Det er jobber å få. Du kan jobbe på samlebåndet til Henry Ford, eller bygge skyskrapere.",
+                    "Eller... du kan kjøre smuglersprit for mafiaen."
+                ],
+                choices: [
+                    { text: "Jobb på Ford-fabrikken. (Trygt og kjedelig)", next: "usa_consumerism", impact: { money: 20, morale: -5 }, feedback: "Ensformig arbeid, men grei lønn." },
+                    { text: "Bygg skyskrapere. (Farlig og spennende)", next: "usa_consumerism", impact: { money: 30, morale: 10 }, feedback: "Fantastisk utsikt, livsfarlig jobb." }
+                ]
+            },
+            usa_consumerism: {
+                title: "Kjøpefesten",
+                location: "New York",
+                year: "1928",
+                emoji: "🛒",
+                text: (c) => ["Alle handler på kreditt. «Kjøp nå, betal senere!» Skal du kjøpe bil og aksjer?"],
+                choices: [
+                    { text: "Ja! Lån penger og bli rik!", next: "usa_crash", impact: { money: 100 }, flag: "invested_heavily" },
+                    { text: "Nei, spar pengene.", next: "usa_crash", impact: { money: 10 } }
+                ]
+            },
+            usa_crash: {
+                title: "Krakket",
+                location: "Wall Street",
+                year: "1929",
+                emoji: "📉",
+                text: (c) => ["Svart Tirsdag. Børsen krasjer. Du mister nesten alt. Dere må hjem til Norge."],
+                choices: [{ text: "Reis hjem.", next: "norway_return", impact: { money: -50 } }]
+            },
+            norway_return: {
+                title: "Hjemkomst",
+                location: "Oslo Havn",
+                year: "1931",
+                emoji: "⚓",
+                text: (c) => ["Norge er også i krise. Arbeidsledighet, streik og uro. Ekstremister marsjerer i gatene."],
+                choices: [{ text: "Gå ut i byen.", next: "norway_conflict", impact: {} }]
+            },
+            norway_conflict: {
+                title: "Et valg om fremtiden",
+                location: "Torget i Oslo",
+                year: "1933",
+                emoji: "👥",
+                text: (c) => ["Nasjonal Samling (NS) ligner på nazistene. En venn prøver å verve deg."],
+                choices: [
+                    { text: "Si nei! «Jeg har sett hva dette fører til.»", next: "norway_turning_point", impact: { morale: 20 }, feedback: "Du sto opp for demokratiet." },
+                    { text: "Trekk deg unna.", next: "norway_turning_point", impact: { morale: 0 } }
+                ]
+            },
+            norway_turning_point: {
+                title: "Kriseforliket",
+                location: "Stortinget",
+                year: "1935",
+                emoji: "🏛️",
+                text: (c) => [
+                    "Det ser mørkt ut. Skal Norge ende i kaos?",
+                    "Men så skjer det noe historisk. Arbeiderpartiet og Bondepartiet blir enige om å samarbeide (Kriseforliket)."
+                ],
+                choices: [
+                    { text: "Dette gir håp. Men hva med arbeidslivet?", next: "norway_hovedavtalen", impact: { morale: 10 } }
+                ]
+            },
+            norway_hovedavtalen: {
+                title: "Hovedavtalen",
+                location: "Forhandlingsrommet",
+                year: "1935",
+                emoji: "📜",
+                text: (c) => [
+                    "Arbeidsgiverne og fagforeningene signerer Hovedavtalen.",
+                    "Det er en 'grunnlov' for arbeidslivet. Den gir faste spilleregler i stedet for gatekamper.",
+                    "Dette skaper ro. Hjulene begynner å rulle igjen."
+                ],
+                choices: [{ text: "Se tilbake på reisen (Epilog)", next: "end_epilog", impact: { morale: 20 } }]
+            },
+            end_epilog: {
+                title: "Reisens slutt: Hva lærte vi?",
+                location: "Historietimen",
+                year: "1939",
+                emoji: "📖",
+                text: (c) => [
+                    "Du har levd gjennom en tid med kaos og store valg. Her er en kort oppsummering:",
+                    "1. TYSKLAND: Tapet i krigen og inflasjonen skapte grobunn for Hitler.",
+                    "2. USA: Kjøpefesten på 20-tallet endte i et enormt krakk.",
+                    "3. NORGE: Vi valgte samarbeid (Hovedavtalen) i stedet for konflikt.",
+                    "Nå skal du få teste om du fikk med deg detaljene. Er du klar?"
+                ],
+                choices: [
+                    { text: "Ja, start kunnskapstesten!", action: "start_quiz" }
+                ]
+            }
+        };
+
+        // --- QUIZ LOGIC (INTEGRATED) ---
+        const handleQuizAnswer = (option) => {
+            const isCorrect = option.correct;
+            setQuizState(prev => ({
+                ...prev,
+                showFeedback: true,
+                selectedOption: option,
+                isCorrect: isCorrect,
+                score: isCorrect ? prev.score + 1 : prev.score
+            }));
+        };
+
+        const nextQuestion = () => {
+            if (quizState.currentQuestion + 1 < quizQuestions.length) {
+                setQuizState(prev => ({
+                    ...prev,
+                    currentQuestion: prev.currentQuestion + 1,
+                    showFeedback: false,
+                    selectedOption: null,
+                    isCorrect: false
+                }));
+            } else {
+                setGameState('score');
+            }
+        };
+
+        // --- GAME LOGIC ---
+        const handleChoice = (choice) => {
+            if (choice.restart) {
+                setGameState('setup'); setSetupStep(0); setHistory([]); setSceneId('berlin_arrival');
+                setChar({ name: '', gender: '', interest: '', money: 50, morale: 80, relScore: 50, ludwigScore: 50, partnerStatus: 'ukjent', politicalLean: 'neutral', quizScore: 0, flags: {} });
+                return;
+            }
+            if (choice.action === 'start_quiz') {
+                setGameState('quiz'); return;
+            }
+
+            const currentScene = scenes[sceneId];
+            setHistory(prev => [...prev, { title: currentScene.title, year: currentScene.year, choice: choice.text, feedback: choice.feedback }]);
+
+            if (choice.impact) {
+                setChar(prev => {
+                    const newChar = { ...prev };
+                    if (choice.impact.money) newChar.money += choice.impact.money;
+                    if (choice.impact.morale) newChar.morale += choice.impact.morale;
+                    if (choice.impact.relScore) newChar.relScore += choice.impact.relScore;
+                    if (choice.impact.ludwigScore) newChar.ludwigScore += choice.impact.ludwigScore;
+                    if (choice.impact.partnerStatus) newChar.partnerStatus = choice.impact.partnerStatus;
+                    return newChar;
+                });
+            }
+            if (choice.flag) setChar(prev => ({ ...prev, flags: { ...prev.flags, [choice.flag]: true } }));
+            if (choice.next) setSceneId(choice.next);
+        };
+
+        const handleSetup = (key, value) => {
+            setChar(prev => ({ ...prev, [key]: value }));
+            if (setupStep < 1) setSetupStep(prev => prev + 1);
+            else { setGameState('playing'); setSceneId('berlin_arrival'); }
+        };
+
+        // --- VISNINGER ---
+        if (gameState === 'setup') {
+            return (
+                <div className="min-h-screen flex items-center justify-center p-4 font-sans">
+                    <div className="max-w-lg w-full bg-slate-900 border border-slate-700 p-8 rounded-2xl shadow-2xl">
+                        <h1 className="text-4xl font-bold text-amber-500 mb-6 text-center">SKJEBNEÅR</h1>
+                        {setupStep === 0 && (
+                            <div className="fade-in">
+                                <h2 className="text-xl text-center mb-6">Velg din karakter</h2>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <button onClick={() => handleSetup('gender', 'gutt')} className="p-6 bg-slate-800 hover:bg-blue-900/50 border border-slate-700 rounded-xl transition-all hover:scale-105">
+                                        <div className="text-4xl mb-2">👦</div>
+                                        <span className="font-bold block text-lg">Johan</span>
+                                    </button>
+                                    <button onClick={() => handleSetup('gender', 'jente')} className="p-6 bg-slate-800 hover:bg-rose-900/50 border border-slate-700 rounded-xl transition-all hover:scale-105">
+                                        <div className="text-4xl mb-2">👧</div>
+                                        <span className="font-bold block text-lg">Astrid</span>
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                        {setupStep === 1 && (
+                            <div className="fade-in">
+                                <h2 className="text-xl text-center mb-6">Hva driver deg?</h2>
+                                <div className="grid gap-3">
+                                    {[
+                                        {id: 'musikk', text: 'Kultur og Kunst', icon: '🎨'},
+                                        {id: 'politikk', text: 'Politikk og Rettferdighet', icon: '⚖️'},
+                                        {id: 'teknologi', text: 'Teknologi og Fremskritt', icon: '🔧'},
+                                        {id: 'familie', text: 'Trygghet og Familie', icon: '🏠'}
+                                    ].map(opt => (
+                                        <button key={opt.id} onClick={() => handleSetup('interest', opt.id)} className="w-full p-4 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-left flex items-center gap-4 transition-all">
+                                            <span className="text-2xl">{opt.icon}</span>
+                                            <span className="font-bold">{opt.text}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        if (gameState === 'quiz') {
+            const question = quizQuestions[quizState.currentQuestion];
+            return (
+                <div className="min-h-screen flex items-center justify-center p-4 font-sans">
+                    <div className="w-full max-w-2xl bg-slate-900 border border-slate-700 p-8 rounded-2xl shadow-2xl relative fade-in">
+                        <div className="flex justify-between items-center mb-6 border-b border-slate-800 pb-4">
+                            <h2 className="text-2xl font-bold text-amber-500">Kunnskapstest</h2>
+                            <span className="text-slate-400 text-sm">Spørsmål {quizState.currentQuestion + 1} av {quizQuestions.length}</span>
+                        </div>
+                        <h3 className="text-xl font-bold mb-6 text-white leading-relaxed">{question.question}</h3>
+                        <div className="space-y-3 mb-6">
+                            {question.options.map((option, idx) => (
+                                <button
+                                    key={idx}
+                                    onClick={() => !quizState.showFeedback && handleQuizAnswer(option)}
+                                    disabled={quizState.showFeedback}
+                                    className={`w-full text-left p-4 rounded-xl border transition-all ${
+                                        quizState.showFeedback 
+                                            ? option.correct ? "bg-emerald-900/50 border-emerald-500 text-emerald-100" : option === quizState.selectedOption ? "bg-rose-900/50 border-rose-500 text-rose-100" : "bg-slate-800 border-slate-700 opacity-50"
+                                            : "bg-slate-800 hover:bg-slate-700 border-slate-700 hover:border-amber-500/50"
+                                    }`}
+                                >
+                                    {option.text}
+                                </button>
+                            ))}
+                        </div>
+                        {quizState.showFeedback && (
+                            <div className="fade-in">
+                                <div className={`p-4 rounded-lg mb-6 text-sm ${quizState.isCorrect ? "bg-emerald-900/20 border border-emerald-800" : "bg-rose-900/20 border border-rose-800"}`}>
+                                    <p className="font-bold mb-1">{quizState.isCorrect ? "Riktig!" : "Ikke helt..."}</p>
+                                    <p>{question.rationale}</p>
+                                </div>
+                                <button onClick={nextQuestion} className="w-full py-4 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold">Neste</button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        if (gameState === 'score') {
+            return (
+                <div className="min-h-screen flex items-center justify-center p-4 font-sans">
+                    <div className="w-full max-w-lg bg-slate-900 border border-slate-700 p-10 rounded-2xl shadow-2xl text-center fade-in">
+                        <div className="text-6xl mb-6">🏆</div>
+                        <h2 className="text-3xl font-bold text-white mb-2">Ferdig!</h2>
+                        <div className="text-5xl font-black text-white mb-8">
+                            {quizState.score} <span className="text-2xl text-slate-500 font-normal">/ {quizQuestions.length}</span>
+                        </div>
+                        <button onClick={() => handleChoice({restart: true})} className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold">Start på nytt</button>
+                    </div>
+                </div>
+            );
+        }
+
+        const currentScene = scenes[sceneId];
+        const textContent = currentScene && currentScene.text ? currentScene.text(char) : [];
+        const lastHistoryItem = history[history.length - 1];
+        const showFeedback = lastHistoryItem && lastHistoryItem.feedback;
+
+        return (
+            <div ref={topRef} className="min-h-screen flex justify-center py-6 px-4 font-sans">
+                <div className="w-full max-w-4xl grid md:grid-cols-[260px_1fr] gap-6">
+                    {/* STATS */}
+                    <div className="space-y-4 hidden md:block">
+                        <div className="bg-slate-900 border border-slate-700 p-5 rounded-xl sticky top-6 shadow-xl">
+                            <div className="flex items-center gap-3 mb-6 border-b border-slate-700 pb-4">
+                                <div className="text-3xl">{char.gender === 'gutt' ? '👦' : '👧'}</div>
+                                <div>
+                                    <h3 className="font-bold text-sm">{char.gender === 'gutt' ? 'Johan' : 'Astrid'}</h3>
+                                    <p className="text-xs text-slate-400 capitalize">{char.interest}</p>
+                                </div>
+                            </div>
+                            <StatRow label="Penger" value={char.money} icon="💰" color="bg-emerald-500" />
+                            <StatRow label="Håp" value={char.morale} icon="😊" color="bg-amber-500" />
+                            {char.partnerStatus !== 'ukjent' && char.partnerStatus !== 'brudd' && (
+                                <div className="mt-6 pt-4 border-t border-slate-700">
+                                    <div className="flex items-center gap-2 mb-2 text-rose-400 text-sm font-bold">❤️ Forhold ({pName()})</div>
+                                    <div className="w-full bg-slate-950 rounded-full h-1.5"><div className="h-full bg-rose-500 rounded-full" style={{width: `${Math.max(0, Math.min(100, char.relScore))}%`}}></div></div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* SCENE */}
+                    <div className="flex flex-col gap-6">
+                        <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden min-h-[500px] flex flex-col relative fade-in">
+                            <div className="relative h-48 bg-gradient-to-b from-slate-800 to-slate-900 border-b border-slate-800 flex items-center justify-center p-6 text-center overflow-hidden">
+                                <div className="relative z-10 flex flex-col items-center gap-3">
+                                    <div className="text-6xl">{currentScene.emoji}</div>
+                                    <div>
+                                        <h2 className="text-3xl font-bold text-white tracking-tight">{currentScene.title}</h2>
+                                        <p className="text-amber-500 font-mono text-sm tracking-widest mt-1 uppercase">{currentScene.location} — {currentScene.year}</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="p-8 flex-grow flex flex-col">
+                                {showFeedback && (
+                                    <div className="mb-6 p-4 rounded-lg border bg-blue-900/30 border-blue-500/50 text-blue-200 animate-pulse">
+                                        <p className="italic">"{lastHistoryItem.feedback}"</p>
+                                    </div>
+                                )}
+                                <div className="space-y-4 text-lg leading-relaxed text-slate-300 font-serif mb-8 flex-grow">
+                                    {textContent.map((line, i) => <p key={i}>{line}</p>)}
+                                </div>
+                                <div className="space-y-3 pt-6 border-t border-slate-800">
+                                    {currentScene.choices.map((choice, idx) => (
+                                        <button key={idx} onClick={() => handleChoice(choice)} className="w-full text-left p-5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-amber-500/50 transition-all group">
+                                            <span className="font-bold text-slate-200 group-hover:text-white text-lg block mb-1">{choice.text}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+    };
+
+    const StatRow = ({label, value, icon, color}) => (
+        <div className="mb-3">
+            <div className="flex justify-between text-xs text-slate-400 mb-1 px-1">
+                <span className="flex items-center gap-2">{icon} {label}</span>
+                <span>{value}</span>
+            </div>
+            <div className="w-full bg-slate-950 rounded-full h-1.5 overflow-hidden">
+                <div className={`h-full ${color} transition-all duration-500`} style={{width: `${Math.max(0, Math.min(100, value))}%`}}></div>
+            </div>
+        </div>
+    );
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+</script>
+
+</body>
+</html>
